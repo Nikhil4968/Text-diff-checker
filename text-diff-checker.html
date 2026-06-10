@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text Diff Checker — Compare Two Texts Online</title>
+  <meta name="description" content="Free online text diff checker. Paste two texts and instantly see additions highlighted in green and deletions in red. Word-by-word and line-by-line modes." />
+  <script src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #ffffff;
+      --bg2: #f5f5f3;
+      --bg3: #eeede8;
+      --text: #1a1a18;
+      --text2: #6b6b66;
+      --text3: #9b9b94;
+      --border: rgba(0,0,0,0.12);
+      --border2: rgba(0,0,0,0.22);
+      --radius: 8px;
+      --radius-lg: 12px;
+      --mono: 'Courier New', Courier, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --green-bg: #EAF3DE;
+      --green-text: #27500A;
+      --red-bg: #FCEBEB;
+      --red-text: #791F1F;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1a1a18;
+        --bg2: #232321;
+        --bg3: #2c2c2a;
+        --text: #e8e8e2;
+        --text2: #a0a09a;
+        --text3: #666660;
+        --border: rgba(255,255,255,0.1);
+        --border2: rgba(255,255,255,0.2);
+        --green-bg: #173404;
+        --green-text: #C0DD97;
+        --red-bg: #501313;
+        --red-text: #F7C1C1;
+      }
+    }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg3);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 0;
+    }
+
+    header {
+      background: var(--bg);
+      border-bottom: 0.5px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo { font-size: 16px; font-weight: 600; color: var(--text); letter-spacing: -.01em; }
+    .logo span { color: var(--text2); font-weight: 400; }
+
+    .badge { font-size: 11px; background: var(--green-bg); color: var(--green-text); padding: 3px 10px; border-radius: 20px; font-weight: 500; }
+
+    main { max-width: 960px; margin: 0 auto; padding: 24px 20px 60px; }
+
+    h1 { font-size: 22px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+    .subtitle { font-size: 14px; color: var(--text2); margin-bottom: 24px; }
+
+    .stats-bar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+    .stat { font-size: 12px; padding: 4px 12px; border-radius: 20px; font-weight: 500; }
+    .stat-add { background: var(--green-bg); color: var(--green-text); }
+    .stat-del { background: var(--red-bg); color: var(--red-text); }
+    .stat-eq  { background: var(--bg2); color: var(--text2); }
+
+    .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    @media (max-width: 580px) { .panels { grid-template-columns: 1fr; } }
+
+    .panel-label {
+      font-size: 11px; font-weight: 600; letter-spacing: .08em;
+      text-transform: uppercase; color: var(--text2); margin-bottom: 6px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot-del { background: #E24B4A; }
+    .dot-add { background: #639922; }
+
+    textarea {
+      width: 100%; min-height: 160px; resize: vertical;
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      font-size: 13px; font-family: var(--mono);
+      background: var(--bg); color: var(--text);
+      line-height: 1.65; outline: none;
+    }
+    textarea:focus { border-color: #639922; box-shadow: 0 0 0 3px rgba(99,153,34,0.15); }
+
+    .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+
+    button {
+      cursor: pointer; font-family: var(--sans); font-size: 13px;
+      border-radius: var(--radius); border: 0.5px solid var(--border2);
+      background: var(--bg); color: var(--text);
+      padding: 7px 14px; display: inline-flex; align-items: center; gap: 6px;
+      transition: background .12s;
+    }
+    button:hover { background: var(--bg2); }
+    button:active { transform: scale(0.98); }
+
+    .mode-group { display: flex; gap: 0; border: 0.5px solid var(--border2); border-radius: var(--radius); overflow: hidden; margin-left: auto; }
+    .mode-group button { border: none; border-radius: 0; padding: 6px 14px; font-size: 12px; }
+    .mode-group button.active { background: var(--bg3); font-weight: 600; color: var(--text); }
+    .mode-group button:not(:last-child) { border-right: 0.5px solid var(--border2); }
+
+    .result-header { display: flex; align-items: center; margin-bottom: 8px; gap: 10px; }
+    .result-label { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text2); }
+
+    .copy-btn { padding: 5px 12px; font-size: 12px; margin-left: auto; }
+
+    .result-box {
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--bg);
+      padding: 14px 16px;
+      font-family: var(--mono); font-size: 13px;
+      line-height: 1.85; white-space: pre-wrap; word-break: break-word;
+      min-height: 80px;
+    }
+
+    .ins { background: var(--green-bg); color: var(--green-text); border-radius: 3px; padding: 1px 1px; }
+    .del { background: var(--red-bg); color: var(--red-text); text-decoration: line-through; border-radius: 3px; padding: 1px 1px; }
+
+    .line-row { display: flex; gap: 0; min-height: 22px; }
+    .line-num { min-width: 38px; color: var(--text3); font-size: 11px; user-select: none; padding-right: 10px; text-align: right; padding-top: 2px; }
+    .line-content { flex: 1; padding: 0 6px; border-radius: 3px; }
+    .line-add { background: var(--green-bg); color: var(--green-text); }
+    .line-del { background: var(--red-bg); color: var(--red-text); }
+
+    .empty-hint { color: var(--text3); font-family: var(--sans); font-size: 13px; }
+
+    .legend { display: flex; gap: 16px; margin-top: 14px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); }
+    .legend-swatch { width: 14px; height: 14px; border-radius: 3px; }
+    .swatch-add { background: var(--green-bg); border: 0.5px solid rgba(99,153,34,0.3); }
+    .swatch-del { background: var(--red-bg); border: 0.5px solid rgba(226,75,74,0.3); }
+
+    footer { text-align: center; padding: 24px; font-size: 12px; color: var(--text3); border-top: 0.5px solid var(--border); margin-top: 40px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">TextDiff <span>— compare texts online</span></div>
+  <span class="badge">Free tool</span>
+</header>
+
+<main>
+  <div id="root"></div>
+</main>
+
+<footer>
+  Free to use · No data stored · Works entirely in your browser
+</footer>
+
+<script>
+const { useState, useCallback } = React;
+
+function lcs(a, b) {
+  const m = a.length, n = b.length;
+  const dp = Array.from({length: m+1}, () => new Int32Array(n+1));
+  for (let i = 1; i <= m; i++)
+    for (let j = 1; j <= n; j++)
+      dp[i][j] = a[i-1] === b[j-1] ? dp[i-1][j-1]+1 : Math.max(dp[i-1][j], dp[i][j-1]);
+  const ops = [];
+  let i = m, j = n;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && a[i-1] === b[j-1]) { ops.push({type:'eq', val:a[i-1]}); i--; j--; }
+    else if (j > 0 && (i === 0 || dp[i][j-1] >= dp[i-1][j])) { ops.push({type:'ins', val:b[j-1]}); j--; }
+    else { ops.push({type:'del', val:a[i-1]}); i--; }
+  }
+  return ops.reverse();
+}
+
+function wordDiff(oldT, newT) {
+  const tok = s => s.match(/\S+|\s+/g) || [];
+  return lcs(tok(oldT), tok(newT));
+}
+
+function lineDiff(oldT, newT) {
+  const oldL = oldT.split('\n'), newL = newT.split('\n');
+  return lcs(oldL, newL);
+}
+
+function App() {
+  const [left, setLeft] = useState('The quick brown fox jumps over the lazy dog.\nThis is the second line.\nAnd here is a third line of text.');
+  const [right, setRight] = useState('The quick brown fox leaps over the lazy cat.\nThis is the second line, slightly changed.\nAnd here is a third line of text.');
+  const [mode, setMode] = useState('word');
+  const [copied, setCopied] = useState(false);
+
+  const ops = useCallback(() => {
+    if (!left.trim() && !right.trim()) return null;
+    return mode === 'word' ? wordDiff(left, right) : lineDiff(left, right);
+  }, [left, right, mode])();
+
+  const counts = ops ? ops.reduce((acc, o) => { acc[o.type]++; return acc; }, {eq:0,ins:0,del:0}) : {eq:0,ins:0,del:0};
+
+  const renderWord = (ops) => ops.map((o, i) => {
+    if (o.type === 'eq')  return React.createElement('span', {key:i}, o.val);
+    if (o.type === 'ins') return React.createElement('span', {key:i, className:'ins'}, o.val);
+    return React.createElement('span', {key:i, className:'del'}, o.val);
+  });
+
+  const renderLine = (ops) => {
+    let lineNo = 0;
+    return ops.map((o, i) => {
+      if (o.type !== 'del') lineNo++;
+      const n = o.type === 'del' ? '' : lineNo;
+      const cls = o.type === 'ins' ? 'line-content line-add' : o.type === 'del' ? 'line-content line-del' : 'line-content';
+      return React.createElement('div', {key:i, className:'line-row'},
+        React.createElement('span', {className:'line-num'}, n),
+        React.createElement('span', {className: cls}, o.val)
+      );
+    });
+  };
+
+  const handleCopy = () => {
+    if (!ops) return;
+    const txt = mode === 'line'
+      ? ops.map(o => (o.type==='ins'?'+ ':o.type==='del'?'- ':'  ') + o.val).join('\n')
+      : ops.map(o => o.val).join('');
+    navigator.clipboard.writeText(txt).then(() => { setCopied(true); setTimeout(()=>setCopied(false), 1800); });
+  };
+
+  return React.createElement('div', null,
+    React.createElement('h1', null, 'Text diff checker'),
+    React.createElement('p', {className:'subtitle'}, 'Paste two texts below — additions are highlighted green, deletions in red.'),
+
+    counts && React.createElement('div', {className:'stats-bar'},
+      React.createElement('span', {className:'stat stat-add'}, `+${counts.ins} added`),
+      React.createElement('span', {className:'stat stat-del'}, `−${counts.del} removed`),
+      React.createElement('span', {className:'stat stat-eq'}, `${counts.eq} unchanged`)
+    ),
+
+    React.createElement('div', {className:'panels'},
+      React.createElement('div', null,
+        React.createElement('div', {className:'panel-label'},
+          React.createElement('span', {className:'dot dot-del'}),
+          'Original'
+        ),
+        React.createElement('textarea', {value:left, onChange:e=>setLeft(e.target.value), placeholder:'Paste original text here…', spellCheck:false})
+      ),
+      React.createElement('div', null,
+        React.createElement('div', {className:'panel-label'},
+          React.createElement('span', {className:'dot dot-add'}),
+          'Modified'
+        ),
+        React.createElement('textarea', {value:right, onChange:e=>setRight(e.target.value), placeholder:'Paste modified text here…', spellCheck:false})
+      )
+    ),
+
+    React.createElement('div', {className:'toolbar'},
+      React.createElement('button', {onClick:()=>{setLeft(right);setRight(left);}}, '⇄ Swap'),
+      React.createElement('button', {onClick:()=>{setLeft('');setRight('');}}, '✕ Clear'),
+      React.createElement('div', {className:'mode-group'},
+        React.createElement('button', {className:mode==='word'?'active':'', onClick:()=>setMode('word')}, 'Word'),
+        React.createElement('button', {className:mode==='line'?'active':'', onClick:()=>setMode('line')}, 'Line')
+      )
+    ),
+
+    React.createElement('div', {className:'result-header'},
+      React.createElement('span', {className:'result-label'}, 'Result'),
+      React.createElement('button', {className:'copy-btn', onClick:handleCopy}, copied ? '✓ Copied' : '⎘ Copy diff')
+    ),
+
+    React.createElement('div', {className:'result-box'},
+      (!ops || (!left.trim() && !right.trim()))
+        ? React.createElement('span', {className:'empty-hint'}, 'Paste text in both panels to see the diff.')
+        : mode === 'word' ? renderWord(ops) : renderLine(ops)
+    ),
+
+    React.createElement('div', {className:'legend'},
+      React.createElement('div', {className:'legend-item'},
+        React.createElement('span', {className:'legend-swatch swatch-add'}),
+        'Added text'
+      ),
+      React.createElement('div', {className:'legend-item'},
+        React.createElement('span', {className:'legend-swatch swatch-del'}),
+        'Removed text'
+      )
+    )
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+</script>
+</body>
+</html>
